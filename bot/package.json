@@ -12,15 +12,12 @@
     "cf-typegen": "wrangler types"
   },
   "dependencies": {
-    "@cfworker/web": "^1.14.0",
-    "cfworker-middleware-telegraf": "^2.0.2",
-    "telegraf": "^4.16.3"
+    "grammy": "^1.48.0"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "^1.10.3",
     "@cloudflare/workers-types": "^5.20261201.1",
     "dotenv": "^16.4.7",
-    "node-polyfill-webpack-plugin": "^4.1.0",
     "ts-loader": "^9.5.2",
     "ts-node": "^10.9.2",
     "typescript": "^5.7.3",

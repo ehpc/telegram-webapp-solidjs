@@ -60,6 +60,8 @@ jobs:
           node-version: '22'
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm run build
+      - name: Exercise real Worker webhook commands with isolated API fixtures
+        run: node test/security-worker.cjs
       - name: Provide isolated worker test bindings
         run: printf 'BOT_TOKEN=123456:fixture-token-not-real\nSECRET_PATH=fixture\nWEBAPP_URL=https://example.invalid\n' > .dev.vars
       - name: Exercise local Worker startup without external credentials

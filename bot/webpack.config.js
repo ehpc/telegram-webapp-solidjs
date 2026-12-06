@@ -1,5 +1,4 @@
 const path = require("path");
-const NodePolyfillPlugin = require("node-polyfill-webpack-plugin");
 
 module.exports = {
   entry: path.resolve(__dirname, "src/index.ts"),
@@ -20,15 +19,7 @@ module.exports = {
   mode: "production",
   resolve: {
     extensions: [".ts", ".js"],
-    fallback: {
-      fs: false,
-    },
   },
-  plugins: [
-    new NodePolyfillPlugin({
-      additionalAliases: ['process'],
-    }),
-  ],
   optimization: {
     minimize: false,
   },
