@@ -17,7 +17,7 @@
   },
   "dependencies": {
     "@cfworker/web": "^5.1.1",
-    "@telegram-apps/sdk-solid": "^3.0.31",
+    "@tma.js/sdk-solid": "^3.0.23",
     "cfworker-middleware-telegraf": "^2.0.2",
     "solid-js": "^1.9.20",
     "telegraf": "^4.16.3"

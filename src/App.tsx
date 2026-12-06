@@ -1,5 +1,5 @@
 import type { Component } from 'solid-js';
-import { retrieveLaunchParams } from '@telegram-apps/sdk-solid';
+import { retrieveLaunchParams } from '@tma.js/sdk-solid';
 
 import logo from './logo.svg';
 import styles from './App.module.css';
