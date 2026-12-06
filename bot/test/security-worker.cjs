@@ -2,12 +2,12 @@
 const assert = require('node:assert/strict');
 const { createRequire } = require('node:module');
 const fromWrangler = createRequire(require.resolve('wrangler/package.json'));
-const { Miniflare } = fromWrangler('miniflare');
+const { Miniflare, convertV4MiniflareOptions } = fromWrangler('miniflare');
 
 (async () => {
   const messages = [];
   let identityRequests = 0;
-  const worker = new Miniflare({
+  const worker = new Miniflare(convertV4MiniflareOptions({
     modules: false,
     scriptPath: 'dist/worker.js',
     compatibilityDate: '2025-01-21',
@@ -24,7 +24,7 @@ const { Miniflare } = fromWrangler('miniflare');
       messages.push(await request.json());
       return Response.json({ ok: true, result: { message_id: 10, date: 0, chat: { id: 123, type: 'private' }, text: 'fixture' } });
     },
-  });
+  }));
   try {
     const missing = await worker.dispatchFetch('http://localhost/not-fixture');
     assert.equal(missing.status, 404);
