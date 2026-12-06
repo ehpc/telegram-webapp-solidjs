@@ -60,6 +60,20 @@ jobs:
           node-version: '22'
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm run build
+      - name: Provide isolated worker test bindings
+        run: printf 'BOT_TOKEN=123456:fixture-token-not-real\nSECRET_PATH=fixture\nWEBAPP_URL=https://example.invalid\n' > .dev.vars
+      - name: Exercise local Worker startup without external credentials
+        run: |
+          pnpm exec wrangler dev dist/worker.js --local --local-protocol https --port 8787 > "$RUNNER_TEMP/worker.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          status=000
+          for i in $(seq 1 40); do
+            status=$(curl --silent --insecure --output /dev/null --write-out '%{http_code}' https://127.0.0.1:8787/ || true)
+            if [ "$status" != 000 ]; then break; fi
+            sleep 0.5
+          done
+          if [ "$status" != 404 ]; then cat "$RUNNER_TEMP/worker.log"; echo "Unexpected status: $status"; exit 1; fi
       - run: pnpm exec vitest run
   compare-advisories:
     runs-on: ubuntu-latest
