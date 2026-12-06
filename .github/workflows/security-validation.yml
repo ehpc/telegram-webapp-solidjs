@@ -1,0 +1,81 @@
+name: Security dependency validation
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Audit all frontend advisories
+        run: pnpm audit --audit-level low
+      - run: pnpm run build
+      - name: Exercise Telegram launch data in Chromium
+        run: |
+          npm install --prefix "$RUNNER_TEMP/browser" --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.64.1
+          pnpm exec vite preview --host 127.0.0.1 --port 4173 --strictPort > "$RUNNER_TEMP/preview.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 40); do curl --silent --fail http://127.0.0.1:4173/telegram-webapp-solidjs/ > /dev/null && break; sleep 0.5; done
+          NODE_PATH="$RUNNER_TEMP/browser/node_modules" node <<'NODE'
+          const assert = require('node:assert/strict');
+          const { chromium } = require('playwright-core');
+          (async () => {
+            const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+            try {
+              const page = await browser.newPage();
+              const payload = Buffer.from(JSON.stringify({ chatId: 123456789 })).toString('base64');
+              const params = new URLSearchParams({ tgWebAppVersion: '8.0', tgWebAppPlatform: 'web', tgWebAppStartParam: payload });
+              await page.goto(`http://127.0.0.1:4173/telegram-webapp-solidjs/?${params}`, { waitUntil: 'load' });
+              assert.match(await page.locator('body').innerText(), /Chat ID:\s*123456789/);
+            } finally { await browser.close(); }
+          })().catch(error => { console.error(error); process.exitCode = 1; });
+          NODE
+  bot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: bot
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Audit all bot advisories
+        run: pnpm audit --audit-level low
+      - name: Build and exercise real Worker webhook commands with isolated API fixtures
+        run: pnpm test
+      - name: Provide isolated worker test bindings
+        run: printf 'BOT_TOKEN=123456:fixture-token-not-real\nSECRET_PATH=fixture\nWEBAPP_URL=https://example.invalid\n' > .dev.vars
+      - name: Exercise local Worker startup without external credentials
+        run: |
+          pnpm exec wrangler dev dist/worker.js --local --local-protocol https --port 8787 > "$RUNNER_TEMP/worker.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          status=000
+          for i in $(seq 1 40); do
+            status=$(curl --silent --insecure --output /dev/null --write-out '%{http_code}' https://127.0.0.1:8787/ || true)
+            if [ "$status" != 000 ]; then break; fi
+            sleep 0.5
+          done
+          if [ "$status" != 404 ]; then cat "$RUNNER_TEMP/worker.log"; echo "Unexpected status: $status"; exit 1; fi

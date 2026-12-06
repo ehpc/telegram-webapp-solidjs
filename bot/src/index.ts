@@ -1,16 +1,13 @@
-import { Telegraf } from "telegraf";
-import { link } from "telegraf/format";
-import { Application, Router } from "@cfworker/web";
-import createTelegrafMiddleware from "cfworker-middleware-telegraf";
+import { Bot, webhookCallback } from "grammy/web";
 
-const bot = new Telegraf(BOT_TOKEN);
+const bot = new Bot(BOT_TOKEN);
 
-bot.start((ctx) => {
+bot.command("start", (ctx) => {
   console.log("start");
   return ctx.reply("Welcome");
 });
 
-bot.help((ctx) => {
+bot.command("help", (ctx) => {
   console.log("help");
   return ctx.reply("Send me a sticker");
 });
@@ -22,17 +19,19 @@ bot.hears("hi", (ctx) => {
 
 bot.command("webapp", (ctx) => {
   console.log("Opening webapp", WEBAPP_URL, "chat id:", ctx.chat.id);
-  const chatId = ctx.chat.id;
-  const params = {
-    chatId,
-  };
-  const jsonParams = JSON.stringify(params);
-  const base64Params = Buffer.from(jsonParams).toString("base64");
-  console.log("URL:", `${WEBAPP_URL}?startapp=${base64Params}`);
-  return ctx.reply(link("Launch", `${WEBAPP_URL}?startapp=${base64Params}`));
+  const jsonParams = JSON.stringify({ chatId: ctx.chat.id });
+  const base64Params = btoa(jsonParams);
+  const url = `${WEBAPP_URL}?startapp=${base64Params}`;
+  console.log("URL:", url);
+  return ctx.reply("Launch", { entities: [{ type: "text_link", offset: 0, length: 6, url }] });
 });
 
-// Init webhook route
-const router = new Router();
-router.post(`/${SECRET_PATH}`, createTelegrafMiddleware(bot));
-new Application().use(router.middleware).listen();
+const webhook = webhookCallback(bot, "cloudflare");
+addEventListener("fetch", (event: FetchEvent) => {
+  const url = new URL(event.request.url);
+  if (event.request.method === "POST" && url.pathname.toLowerCase() === `/${SECRET_PATH}`.toLowerCase()) {
+    webhook(event);
+  } else {
+    event.respondWith(Promise.resolve(new Response("Not Found", { status: 404 })));
+  }
+});
