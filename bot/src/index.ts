@@ -29,7 +29,7 @@ bot.command("webapp", (ctx) => {
 const webhook = webhookCallback(bot, "cloudflare");
 addEventListener("fetch", (event: FetchEvent) => {
   const url = new URL(event.request.url);
-  if (event.request.method === "POST" && url.pathname === `/${SECRET_PATH}`) {
+  if (event.request.method === "POST" && url.pathname.toLowerCase() === `/${SECRET_PATH}`.toLowerCase()) {
     webhook(event);
   } else {
     event.respondWith(Promise.resolve(new Response("Not Found", { status: 404 })));

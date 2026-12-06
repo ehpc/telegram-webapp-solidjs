@@ -28,10 +28,12 @@ const { Miniflare } = fromWrangler('miniflare');
   try {
     const missing = await worker.dispatchFetch('http://localhost/not-fixture');
     assert.equal(missing.status, 404);
+    const trailing = await worker.dispatchFetch('http://localhost/fixture/', {method: 'POST'});
+    assert.equal(trailing.status, 404);
     for (const [index, text] of ['/start', '/help', 'hi', '/webapp'].entries()) {
       const message = { message_id: index + 1, date: 0, chat: { id: 123, type: 'private' }, from: { id: 123, is_bot: false, first_name: 'Fixture' }, text };
       if (text.startsWith('/')) message.entities = [{ type: 'bot_command', offset: 0, length: text.length }];
-      const response = await worker.dispatchFetch('http://localhost/fixture', {
+      const response = await worker.dispatchFetch(`http://localhost/${index === 0 ? 'FiXtUrE' : 'fixture'}`, {
         method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ update_id: index + 1, message }),
       });
