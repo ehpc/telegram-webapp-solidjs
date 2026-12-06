@@ -22,22 +22,22 @@ importers:
         specifier: ^0.5.41
         version: 0.5.41(@cloudflare/workers-types@4.20260702.1)(@vitest/runner@2.1.8)(@vitest/snapshot@2.1.8)(vitest@2.1.8(@types/node@26.6.11)(terser@5.51.4))
       '@cloudflare/workers-types':
-        specifier: ^4.20260702.1
+        specifier: ^4.20250121.0
         version: 4.20260702.1
       dotenv:
-        specifier: ^16.6.1
+        specifier: ^16.4.7
         version: 16.6.1
       node-polyfill-webpack-plugin:
         specifier: ^4.1.0
         version: 4.1.0(webpack@5.113.0)
       ts-loader:
-        specifier: ^9.6.2
+        specifier: ^9.5.2
         version: 9.6.2(typescript@5.9.3)(webpack@5.113.0)
       ts-node:
         specifier: ^10.9.2
         version: 10.9.2(@types/node@26.6.11)(typescript@5.9.3)
       typescript:
-        specifier: ^5.9.3
+        specifier: ^5.7.3
         version: 5.9.3
       vitest:
         specifier: 2.1.8
