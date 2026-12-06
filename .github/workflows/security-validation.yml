@@ -19,6 +19,8 @@ jobs:
         with:
           node-version: '22'
       - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Audit all frontend advisories
+        run: pnpm audit --audit-level low
       - run: pnpm run build
       - name: Exercise Telegram launch data in Chromium
         run: |
@@ -59,6 +61,8 @@ jobs:
         with:
           node-version: '22'
       - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Audit all bot advisories
+        run: pnpm audit --audit-level low
       - run: pnpm run build
       - name: Exercise real Worker webhook commands with isolated API fixtures
         run: node test/security-worker.cjs
@@ -77,50 +81,3 @@ jobs:
           done
           if [ "$status" != 404 ]; then cat "$RUNNER_TEMP/worker.log"; echo "Unexpected status: $status"; exit 1; fi
       - run: pnpm exec vitest run
-  compare-advisories:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          path: proposed
-          persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.base.sha }}
-          path: baseline
-          persist-credentials: false
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 10
-          run_install: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: Compare frontend and bot all-severity advisories
-        run: |
-          (cd baseline && pnpm audit --json > "$RUNNER_TEMP/base-frontend.json") || true
-          (cd proposed && pnpm audit --json > "$RUNNER_TEMP/proposed-frontend.json") || true
-          (cd baseline/bot && pnpm audit --json > "$RUNNER_TEMP/base-bot.json") || true
-          (cd proposed/bot && pnpm audit --json > "$RUNNER_TEMP/proposed-bot.json") || true
-          node - "$RUNNER_TEMP" <<'NODE'
-          const fs = require('node:fs');
-          const path = require('node:path');
-          const dir = process.argv[2];
-          function findings(file) {
-            const audit = JSON.parse(fs.readFileSync(path.join(dir, file)));
-            if (audit.error || !audit.advisories || !audit.metadata) throw new Error(`Audit unavailable: ${JSON.stringify(audit.error || file)}`);
-            return new Set(Object.values(audit.advisories).map(advisory => {
-              const id = advisory.github_advisory_id || advisory.url;
-              if (!advisory.module_name || !id) throw new Error('Audit advisory missing package or ID');
-              return `${advisory.module_name}:${id}`;
-            }));
-          }
-          for (const project of ['frontend', 'bot']) {
-            const before = findings(`base-${project}.json`);
-            const after = findings(`proposed-${project}.json`);
-            const added = [...after].filter(id => !before.has(id));
-            console.log(project, 'baseline:', before.size, 'proposed:', after.size, 'new:', added);
-            if (added.length) process.exitCode = 1;
-          }
-          NODE
