@@ -2,27 +2,29 @@
 const assert = require('node:assert/strict');
 const { createRequire } = require('node:module');
 const fromWrangler = createRequire(require.resolve('wrangler/package.json'));
-const { Miniflare, createFetchMock } = fromWrangler('miniflare');
+const { Miniflare } = fromWrangler('miniflare');
 
 (async () => {
-  const fetchMock = createFetchMock();
-  fetchMock.disableNetConnect();
+  const messages = [];
+  let identityRequests = 0;
   const worker = new Miniflare({
     modules: false,
     scriptPath: 'dist/worker.js',
     compatibilityDate: '2025-01-21',
     bindings: { BOT_TOKEN: '123456:fixture-token', SECRET_PATH: 'fixture', WEBAPP_URL: 'https://example.invalid/app' },
-    fetchMock,
+    outboundService: async request => {
+      const url = new URL(request.url);
+      assert.equal(url.origin, 'https://api.telegram.org');
+      assert.equal(request.method, 'POST');
+      if (url.pathname === '/bot123456:fixture-token/getMe') {
+        identityRequests++;
+        return Response.json({ ok: true, result: { id: 123456, is_bot: true, first_name: 'Fixture', username: 'FixtureBot', can_join_groups: true, can_read_all_group_messages: false, supports_inline_queries: false } });
+      }
+      assert.equal(url.pathname, '/bot123456:fixture-token/sendMessage');
+      messages.push(await request.json());
+      return Response.json({ ok: true, result: { message_id: 10, date: 0, chat: { id: 123, type: 'private' }, text: 'fixture' } });
+    },
   });
-  const pool = fetchMock.get('https://api.telegram.org');
-  pool.intercept({ method: 'POST', path: '/bot123456:fixture-token/getMe' }).reply(200, {
-    ok: true, result: { id: 123456, is_bot: true, first_name: 'Fixture', username: 'FixtureBot', can_join_groups: true, can_read_all_group_messages: false, supports_inline_queries: false },
-  }, { headers: { 'content-type': 'application/json' } });
-  const messages = [];
-  pool.intercept({ method: 'POST', path: '/bot123456:fixture-token/sendMessage', body: body => {
-    messages.push(JSON.parse(body));
-    return true;
-  } }).reply(200, { ok: true, result: { message_id: 10, date: 0, chat: { id: 123, type: 'private' }, text: 'fixture' } }, { headers: { 'content-type': 'application/json' } }).times(4);
   try {
     const missing = await worker.dispatchFetch('http://localhost/not-fixture');
     assert.equal(missing.status, 404);
@@ -44,10 +46,9 @@ const { Miniflare, createFetchMock } = fromWrangler('miniflare');
     const url = new URL(link.url);
     assert.equal(`${url.origin}${url.pathname}`, 'https://example.invalid/app');
     assert.deepEqual(JSON.parse(Buffer.from(url.searchParams.get('startapp'), 'base64').toString()), { chatId: 123 });
-    fetchMock.assertNoPendingInterceptors();
+    assert.equal(identityRequests, 1);
     console.log('Real Worker routes and all bot commands passed with isolated Telegram fixtures.');
   } finally {
     await worker.dispose();
-    await fetchMock.close();
   }
 })().catch(error => {console.error(error); process.exitCode = 1;});
