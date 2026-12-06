@@ -5,13 +5,6 @@ export default defineConfig({
 	plugins: [
 		cloudflareTest({
 			wrangler: { configPath: './wrangler.json' },
-			miniflare: {
-				bindings: {
-					BOT_TOKEN: '123456:fixture-token',
-					SECRET_PATH: 'fixture',
-					WEBAPP_URL: 'https://example.invalid',
-				},
-			},
 		}),
 	],
 });
