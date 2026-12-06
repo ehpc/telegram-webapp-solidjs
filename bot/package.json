@@ -6,7 +6,7 @@
     "deploy": "pnpm build && wrangler deploy --name telegram-webapp-bot",
     "start": "pnpm build && wrangler dev dist/worker.js --local-protocol https",
     "build": "webpack -c webpack.config.js",
-    "test": "vitest",
+    "test": "pnpm run build && node test/security-worker.cjs",
     "set-webhook": "ts-node ./src/set-webhook.ts",
     "get-webhook": "ts-node ./src/get-webhook.ts",
     "cf-typegen": "wrangler types"
@@ -15,14 +15,11 @@
     "grammy": "^1.48.0"
   },
   "devDependencies": {
-    "@cloudflare/vitest-plugin": "^1.10.3",
     "@cloudflare/workers-types": "^5.20261201.1",
     "dotenv": "^16.4.7",
     "ts-loader": "^9.5.2",
     "ts-node": "^10.9.2",
     "typescript": "^5.7.3",
-    "vite": "^6.4.6",
-    "vitest": "^4.1.11",
     "webpack": "^5.113.0",
     "webpack-cli": "^6.0.1",
     "wrangler": "^4.171.0"
